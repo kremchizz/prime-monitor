@@ -46,3 +46,11 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# ДЗ-4: локальные базы, журналы и служебные выгрузки
+*.sqlite
+*.duckdb
+logs/
+reports/cbr_checks/
+reports/*.json
+.pytest_cache/
