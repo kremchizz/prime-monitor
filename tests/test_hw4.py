@@ -259,3 +259,23 @@ def test_sqlalchemy_dsn_converted_for_psycopg():
     from prime.hw4.sources import libpq_dsn, where
     dsn = "postgresql+psycopg://stud:pw@2.56.240.205:5432/prime?sslmode=require"
     assert libpq_dsn(dsn) == "postgresql://stud:pw@2.56.240.205:5432/prime?sslmode=require"
+
+
+BAD_NOMINAL = REAL_SHAPE.replace(b"<Nominal>100</Nominal>", b"<Nominal>0</Nominal>")
+ZERO_RATE = REAL_SHAPE.replace(b"58,1234", b"0,0000").replace(b"0,581234", b"0,000000")
+
+@pytest.mark.parametrize("bad", [BAD_NOMINAL, ZERO_RATE])
+def test_invalid_rate_is_a_miss_and_not_saved(bad, tmp_path):
+    store = R.RateStore(tmp_path / "r.sqlite")
+    client = R.CbrClient(session=Session((200, bad)), sleep=lambda x: None)
+    rates = R.ensure_rates(store, client, "JPY", [date(2025, 4, 13)])
+    assert isinstance(rates[date(2025, 4, 13)], R.RateMiss)
+    assert store.count() == 0
+
+
+def test_refresh_rate_rejects_day_outside_week(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        main(["refresh-rate", "--variant", "3", "--day", "2025-05-01",
+              "--rates-db", str(tmp_path / "r.sqlite")])
+    assert not (tmp_path / "r.sqlite").exists()

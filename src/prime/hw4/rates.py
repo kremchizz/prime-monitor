@@ -66,9 +66,13 @@ def parse_daily(xml_bytes: bytes, currency: str, request_day: date) -> Rate:
         if (v.findtext("CharCode") or "").strip() == currency:
             nominal = int(v.findtext("Nominal").strip())
             value = _dec(v.findtext("Value"))
+            if nominal <= 0 or value <= 0:
+                raise ValueError(f"некорректный ответ: Nominal={nominal}, Value={value}")
             computed = value / nominal
             vunit = v.findtext("VunitRate")
             unit = _dec(vunit) if vunit is not None else computed
+            if unit <= 0:
+                raise ValueError(f"некорректный ответ: VunitRate={unit}")
             if abs(unit - computed) > Decimal("0.0001"):
                 raise ValueError(f"VunitRate {unit} не согласуется с Value/Nominal {computed}")
             if rate_date > request_day:
@@ -178,8 +182,7 @@ class CbrClient:
                 else:
                     try:
                         return parse_daily(resp.content, currency, day)
-                    except (ET.ParseError, ValueError, AttributeError) as exc:
-                        raise RateUnavailable(f"некорректный ответ ЦБ: {exc}") from exc
+                    except (ET.ParseError, ValueError, AttributeError, ArithmeticError) as exc:                        raise RateUnavailable(f"некорректный ответ ЦБ: {exc}") from exc
             log.warning("ЦБ %s: попытка %d/%d — %s", day, attempt, self.attempts, reason)
             if attempt < self.attempts:
                 self.sleep(pause)

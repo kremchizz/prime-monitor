@@ -175,6 +175,8 @@ def cmd_fake_cbr(args) -> int:
 def cmd_refresh_rate(args) -> int:
     week = Week.from_variant(args.variant)
     day = date.fromisoformat(args.day)
+    if day not in week.days:        # проверяем до запроса к ЦБ и записи в базу
+        raise SystemExit(f"{day} не входит в неделю {week.first_day}…{week.last_day}")
     engine, stats, failures = load_stats(week, args.source, args.csv)
     store = RateStore(args.rates_db)
     before = make_report(week, engine, stats, failures, store, None)
